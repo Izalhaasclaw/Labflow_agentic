@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="id">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>LabFlow AI</title>
+  <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Alfa+Slab+One&display=swap" rel="stylesheet">
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-size: 16px;
+      line-height: 1.5;
+      background: #2f5d50;
+      color: #1d1d1b;
+      font-family: 'Courier Prime', monospace;
+    }
+
+    .wrap {
+      max-width: 1040px;
+      margin: auto;
+      padding: 24px 16px;
+      display: grid;
+      gap: 20px;
+      grid-template-columns: 1fr 280px;
+    }
+
+    header {
+      grid-column: 1 / -1;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      color: #fff;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: 'Alfa Slab One', serif;
+      color: #ffd966;
+      font-weight: 400;
+    }
+
+    h2 {
+      margin: 0 0 8px;
+      font-size: 1.1rem;
+    }
+
+    aside h2 {
+      color: #ffd966;
+    }
+
+    input,
+    select,
+    button {
+      font: inherit;
+      color: inherit;
+      padding: 10px 14px;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    :focus-visible {
+      outline: 3px solid #f59e0b;
+    }
+
+    select,
+    #r {
+      background: #fffdf5;
+      color: #1d1d1b;
+      border: 2px solid #1d1d1b;
+    }
+
+    #log {
+      height: 56vh;
+      overflow: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 16px;
+      background: #d9d2bc;
+      border-radius: 6px;
+    }
+
+    .msg {
+      max-width: 85%;
+      padding: 12px 16px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      background: #fffdf5;
+      border-left: 10px dotted #2f5d50;
+      box-shadow: 3px 3px 0 #0003;
+    }
+
+    .me {
+      align-self: flex-end;
+      background: #ffd966;
+      border-left: 0;
+      border-right: 10px dotted #2f5d50;
+    }
+
+    .bot {
+      align-self: flex-start;
+    }
+
+    details {
+      margin-top: 8px;
+      font-size: .8rem;
+      opacity: .85;
+    }
+
+    .bar {
+      display: flex;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    #p {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .chips button {
+      font-size: .8rem;
+      padding: 6px 10px;
+    }
+
+    .req {
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+
+    .req button {
+      margin: 8px 8px 0 0;
+      padding: 6px 10px;
+    }
+
+    #p,
+    #k,
+    .chips button,
+    .req,
+    .req button {
+      background: #fffdf5;
+      color: #1d1d1b;
+      border: 2px dashed #1d1d1b;
+    }
+
+    #k {
+      background: #e4572e;
+      color: #111;
+      font-weight: 700;
+    }
+
+    @media (max-width: 760px) {
+      .wrap {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <header>
+      <h1>LabFlow AI</h1>
+      <div>
+        <select id="n" aria-label="Anggota">
+          <option value="2301001">Andi</option>
+          <option value="2301002">Sinta (berdenda)</option>
+        </select>
+        <button id="r">Reset data</button>
+      </div>
+    </header>
+
+    <main>
+      <div id="log" aria-live="polite"></div>
+      <div class="bar">
+        <input id="p" aria-label="Pesan" placeholder="Mau pinjam alat atau pesan lab?">
+        <button id="k">Kirim</button>
+      </div>
+      <div class="chips" id="c"></div>
+    </main>
+
+    <aside>
+      <h2>Persetujuan laboran</h2>
+      <div id="a"></div>
+    </aside>
+  </div>
+
+  <script>
+    const $ = i => document.getElementById(i);
+
+    async function api(u, m, b) {
+      const r = await fetch(u, {
+        method: m || 'GET',
+        headers: { 'Content-Type': 'application/json' },
+        body: b
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.detail || r.status);
+      return d;
+    }
+
+    function el(t, c, x) {
+      const e = document.createElement(t);
+      if (c) e.className = c;
+      if (x !== undefined) e.textContent = x;
+      return e;
+    }
+
+    function tambah(c, x) {
+      const d = el('div', 'msg ' + c, (x || '').replaceAll('**', ''));
+      $('log').append(d);
+      $('log').scrollTop = 1e9;
+      return d;
+    }
+
+    async function kirim() {
+      const t = $('p').value.trim();
+      if (!t || $('k').disabled) return;
+
+      $('p').value = '';
+      tambah('me', t);
+      const w = tambah('bot', 'Memproses...');
+      $('k').disabled = true;
+
+      try {
+        const d = await api('/chat', 'POST', JSON.stringify({
+          nim: $('n').value,
+          pesan: t
+        }));
+        w.textContent = (d.jawaban || '').replaceAll('**', '');
+
+        const j = el('details');
+        j.append(
+          el('summary', '', `Jejak agen: ${d.iterasi} iterasi, ${d.token} token, ${d.latensi_ms} ms`),
+          el('div', '', d.jejak.join('\n'))
+        );
+        w.append(j);
+      } catch (e) {
+        w.textContent = 'Gagal: ' + e.message + '. Coba kirim lagi.';
+      }
+
+      $('k').disabled = false;
+      $('log').scrollTop = 1e9;
+      muat();
+    }
+
+    async function muat() {
+      const list = await api('/antrean');
+      $('a').replaceChildren();
+
+      if (!list.length) {
+        $('a').append(el('p', '', 'Belum ada permintaan.'));
+      }
+
+      for (const x of list) {
+        const d = el('div', 'req', `${x.id}: ${x.nim} meminta ${x.alat_id} (${x.alasan})`);
+        d.append(el('br'));
+
+        for (const [t, v] of [['Setujui', true], ['Tolak', false]]) {
+          const b = el('button', '', t);
+          b.onclick = async () => {
+            const h = await api(`/antrean/${x.id}?setuju=${v}`, 'POST');
+            tambah('bot', `${x.id}: ${h.status || h.error} ${h.tiket || ''}`);
+            muat();
+          };
+          d.append(b);
+        }
+
+        $('a').append(d);
+      }
+    }
+
+    $('k').onclick = kirim;
+
+    $('p').onkeydown = e => {
+      if (e.key === 'Enter') kirim();
+    };
+
+    $('r').onclick = async () => {
+      await api('/reset', 'POST');
+      $('log').replaceChildren();
+      tambah('bot', 'Data sudah dikembalikan ke awal.');
+      muat();
+    };
+
+    for (const t of [
+      'Pinjam AL-01 2 hari',
+      'Pinjam Raspberry Pi 1 hari',
+      'Pinjam Kamera DSLR 1 hari',
+      'Booking LAB-A besok jam 9 sampai 11',
+      'Apa saja pinjaman saya?'
+    ]) {
+      const b = el('button', '', t);
+      b.onclick = () => {
+        $('p').value = t;
+        kirim();
+      };
+      $('c').append(b);
+    }
+
+    tambah('bot', 'Halo, saya asisten lab. Pilih contoh di bawah atau ketik permintaanmu.');
+    muat();
+  </script>
+</body>
+
+</html>
